@@ -28,3 +28,6 @@ Demo staff role changes/removal, cancellation reason, stock overview. No real au
 
 ## V0.9.5
 Personal-data masking on public pages: results list and detail, order lookup, delivery address and certificate verification (name 戴x閔, phone 091xxxxx69, email ruxxxx@example.com, ID DExxxxxx23, birthday 1990-xx-xx, address prefix). Organizer screens, exports and the printed certificate keep complete data. Richer fictional seed: five events covering open, not-yet-open, closed and draft states; twelve orders across paid/pending/expired/cancelled, single and group, delivery and add-ons; a finished event with bibs, chips, splits, DNF and issued/revoked certificates; demo staff. Storage key bumped to v3 so visitors load the new seed. Tests: masking rules, masked public pages and seed validity.
+
+## V0.9.6
+Simulated service marketplace matching backend V1.0.16: fictional vendors, sign-up with 統一編號 check and simulated e-mail verification, platform review, services, quotes, award/revoke, category-scoped vendor data with access log, contact sheet, checklist, cancellation notice, two-way reviews. New online race (2027 線上跑步月) with simulated MW results matched by registration phone, including shared and unknown phones resolved manually. No real accounts, e-mail or MW API. Tests: marketplace flow in tests/demo.cjs.
