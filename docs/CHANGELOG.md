@@ -31,3 +31,6 @@ Personal-data masking on public pages: results list and detail, order lookup, de
 
 ## V0.9.6
 Simulated service marketplace matching backend V1.0.16: fictional vendors, sign-up with 統一編號 check and simulated e-mail verification, platform review, services, quotes, award/revoke, category-scoped vendor data with access log, contact sheet, checklist, cancellation notice, two-way reviews. New online race (2027 線上跑步月) with simulated MW results matched by registration phone, including shared and unknown phones resolved manually. No real accounts, e-mail or MW API. Tests: marketplace flow in tests/demo.cjs.
+
+## V0.9.7
+Simulated account and personal-data features matching backend V1.0.17: 帳號與安全 page with login lockout (5 failures / 15 min, unknown e-mails alike), two-step verification with a simulated authenticator and recovery codes, password change, forgot/reset and staff invitation links in a simulated mailbox; 個資保存與刪除申請 page with retention period, preview/run and an immediate purge of a finished race (contact and identity data removed, results and race-day age kept); runner erasure requests from the footer, approved or rejected with a reason (name becomes 已刪除, certificates revoked). The simulated authenticator is not RFC 6238. Tests: accounts and personal data in tests/demo.cjs.
