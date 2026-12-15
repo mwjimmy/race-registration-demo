@@ -34,3 +34,6 @@ Simulated service marketplace matching backend V1.0.16: fictional vendors, sign-
 
 ## V0.9.7
 Simulated account and personal-data features matching backend V1.0.17: 帳號與安全 page with login lockout (5 failures / 15 min, unknown e-mails alike), two-step verification with a simulated authenticator and recovery codes, password change, forgot/reset and staff invitation links in a simulated mailbox; 個資保存與刪除申請 page with retention period, preview/run and an immediate purge of a finished race (contact and identity data removed, results and race-day age kept); runner erasure requests from the footer, approved or rejected with a reason (name becomes 已刪除, certificates revoked). The simulated authenticator is not RFC 6238. Tests: accounts and personal data in tests/demo.cjs.
+
+## V0.9.8
+Simulated registration changes and awards matching backend V1.0.18: 報名異動 from the order page (contact details at once; category change and transfer wait for review; eligibility, capacity, bib and result checks; fee difference recorded, no money moved), 報名異動審核 with per-event deadline and transfer switch, 頒獎設定 (overall / gender / gender and age group, top N, ties, exclusive winners) and a public 得獎名單 with masked names linked from results. Tests: registration changes and awards in tests/demo.cjs.
