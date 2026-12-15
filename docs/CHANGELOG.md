@@ -37,3 +37,6 @@ Simulated account and personal-data features matching backend V1.0.17: 帳號與
 
 ## V0.9.8
 Simulated registration changes and awards matching backend V1.0.18: 報名異動 from the order page (contact details at once; category change and transfer wait for review; eligibility, capacity, bib and result checks; fee difference recorded, no money moved), 報名異動審核 with per-event deadline and transfer switch, 頒獎設定 (overall / gender / gender and age group, top N, ties, exclusive winners) and a public 得獎名單 with masked names linked from results. Tests: registration changes and awards in tests/demo.cjs.
+
+## V0.9.9
+Simulated race-day check-in, waitlist and promo codes matching backend V1.0.19: 報到 QR code page for paid orders (check-in code shown as text; the backend shows a scannable QR code), 現場報到 desk with search by code, bib or name, proxy collector, size handed out, undo for owners/editors and a no-show list with CSV, plus a 現場報到人員 role that sees only the desk; 候補名單 for full categories (new 菁英邀請組 with two places) with positions, 48-hour held offers, expiry and withdrawal; 優惠碼 and 團體折扣 per event, never stacked. Tests: check-in, waitlist and promo codes in tests/demo.cjs.

@@ -1,9 +1,9 @@
 'use strict';
 // Fictional role and token simulation, not authorization or real verification.
-const demoRoles=['owner','editor','viewer'];
-const demoRoleLabels={owner:'主辦方管理員',editor:'編輯人員',viewer:'檢視人員'};
+const demoRoles=['owner','editor','viewer','checkin'];
+const demoRoleLabels={owner:'主辦方管理員',editor:'編輯人員',viewer:'檢視人員',checkin:'現場報到人員'};
 function demoRole(){return demoRoles.includes(db.demoRole)?db.demoRole:'owner'}
-function demoCanWrite(){return demoRole()!=='viewer'}
+function demoCanWrite(){return !['viewer','checkin'].includes(demoRole())}
 function demoIssue(id,bib){let r=db.results.find(r=>r.event===id&&r.bib===bib&&r.published&&r.status==='FINISH');if(!demoCanWrite()||!event(id)?.published||!r)throw Error('展示權限或完賽資格不符');db.demoCertificates??=[];for(let c of db.demoCertificates)if(c.event===id&&c.bib===bib&&!c.revoked)c.revoked=true;let token=crypto.randomUUID().replaceAll('-','');db.demoCertificates.push({event:id,bib,token,revoked:false});save();return token}
 function demoRevoke(token){if(!demoCanWrite())throw Error('展示唯讀角色');let c=(db.demoCertificates||[]).find(c=>c.token===token);if(c){c.revoked=true;save()}}
 function demoVerify(token){let c=(db.demoCertificates||[]).find(c=>c.token===token&&!c.revoked);return c&&event(c.event)?.published&&db.results.some(r=>r.event===c.event&&r.bib===c.bib&&r.published&&r.status==='FINISH')?c:null}
