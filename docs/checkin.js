@@ -65,8 +65,8 @@ function dkStats(eid){let e=event(eid),paid=db.orders.filter(o=>o.event===eid&&o
  let p=rows.reduce((s,r)=>s+r[1],0),k=rows.reduce((s,r)=>s+r[2],0);return{rows,paid:p,checked:k,rate:p?Math.round(1000*k/p)/10:0}}
 function dkMissing(eid){return db.orders.filter(o=>o.event===eid&&o.status==='paid').flatMap(o=>o.members.map((m,i)=>({o,m,i}))).filter(x=>!checkinOf(x.o,x.i))}
 // --- Pages ---
-const openEvents=()=>db.events.filter(e=>e.published);
-function checkinDeskPage(eid){if(!canCheckin())return admin();if(!eid||!event(eid)){app.innerHTML='<h1>現場報到</h1><p class="muted">選擇賽事。正式版的「現場報到人員」只能使用此頁。</p>'+openEvents().map(e=>'<div class="card"><h2>'+esc(e.name)+'</h2><p>'+esc(e.date)+'</p><a class="btn" href="#checkindesk/'+encodeURIComponent(e.id)+'">開始報到</a></div>').join('');return}
+const openEvents=()=>myEvents().filter(e=>e.published);
+function checkinDeskPage(eid){if(!canCheckin())return admin();if(!eid||!event(eid)){app.innerHTML='<h1>現場報到</h1><p class="muted">選擇賽事。正式版的「現場報到人員」只能使用此頁。</p>'+(openEvents().length?'':'<p>還沒有已發布的賽事。</p>')+openEvents().map(e=>'<div class="card"><h2>'+esc(e.name)+'</h2><p>'+esc(e.date)+'</p><a class="btn" href="#checkindesk/'+encodeURIComponent(e.id)+'">開始報到</a></div>').join('');return}
  let e=event(eid),manager=['owner','editor'].includes(demoRole()),s=dkStats(eid);
  app.innerHTML='<a href="#checkindesk">← 切換賽事</a><h1>現場報到：'+esc(e.name)+'</h1><div class="card"><div class="grid">'+[['已繳費',s.paid],['已報到',s.checked],['報到率',s.rate+'%']].map(x=>'<div><small>'+x[0]+'</small><div class="metric">'+x[1]+'</div></div>').join('')+'</div>'+table(['組別','已繳費','已報到','代領'],s.rows.map(r=>[esc(r[0]),r[1],r[2],r[3]]))+'</div>'
   +'<form class="card"><label>輸入報到碼、號碼布或姓名（正式版可用相機掃描 QR code）<input id="dkq" required></label><button>查詢</button><p class="error" id="message"></p></form><div id="dkFound"></div>'
