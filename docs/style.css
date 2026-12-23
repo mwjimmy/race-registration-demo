@@ -13,3 +13,5 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margi
 .chart .s1,.legend .s1{fill:#1c8a68;background:#1c8a68}.chart .s2,.legend .s2{fill:#c98500;background:#c98500}.legend{display:flex;gap:16px;margin:.3rem 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}.tip{margin:.3rem 0;font-weight:600}
 
 #flash:empty{display:none}
+
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.imagefield img{display:block;max-width:min(320px,100%);max-height:200px;border-radius:8px;margin:0 0 12px}
