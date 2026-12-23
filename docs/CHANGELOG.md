@@ -55,3 +55,6 @@ Batch certificates per event and category with a preview of who is skipped and w
 
 ## V0.13.0
 Operations report per event: registration trend chart, income, categories, gender and age, shirt sizes, products, discounts, check-ins and finishers, with Excel download. Read-only role can open it. Copying an event now keeps its award rules. Tests: totals of every event, periods, permissions, no personal data.
+
+## V0.14.0
+Cancellation and refund of paid orders: refund rules per event, runner request with the expected amount, organizer approval, direct cancellation, payout record, and refund totals in the operations report. Tests: tiers and dates, amounts, released places, permissions.

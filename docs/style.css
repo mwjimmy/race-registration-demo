@@ -11,3 +11,5 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margi
 /* Operations report */
 .report .num{text-align:right;font-variant-numeric:tabular-nums}.report .total td{font-weight:700;border-top:2px solid var(--line)}.chartwrap{overflow-x:auto}.chart{display:block;width:100%;height:auto}.chart text{font-size:12px;fill:var(--muted)}.chart .peak{fill:var(--ink);font-weight:700}.chart .grid{stroke:var(--line);stroke-width:1}.chart .hit{fill:transparent}.chart .bin:hover .hit,.chart .bin:focus .hit{fill:#eef3f0}.chart .bin:focus{outline:none}.chart .bin:focus-visible .hit{stroke:var(--green);stroke-width:2}
 .chart .s1,.legend .s1{fill:#1c8a68;background:#1c8a68}.chart .s2,.legend .s2{fill:#c98500;background:#c98500}.legend{display:flex;gap:16px;margin:.3rem 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}.tip{margin:.3rem 0;font-weight:600}
+
+#flash:empty{display:none}
