@@ -52,3 +52,6 @@ Announcements and simulated notification mail: organizers publish on the event p
 
 ## V0.12.0
 Batch certificates per event and category with a preview of who is skipped and why, simulated certificate mail (runner's address, otherwise the order contact; optional), also for single issues, and certificate links on the order page. Revoked certificates only come back through a single issue. Tests: plan, category filter, mail recipients, no duplicates, revoke, permissions.
+
+## V0.13.0
+Operations report per event: registration trend chart, income, categories, gender and age, shirt sizes, products, discounts, check-ins and finishers, with Excel download. Read-only role can open it. Copying an event now keeps its award rules. Tests: totals of every event, periods, permissions, no personal data.
