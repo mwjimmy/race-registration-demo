@@ -46,3 +46,6 @@ Organizer and vendor sign-in, simulated in the browser: 賽事單位 sign up (ta
 
 ## V0.10.1
 Event list layout: the cover shows the race date instead of an oversized RUN / year that wrapped, cards in a row have equal heights with the button at the bottom, categories are chips, status tags differ by colour (open, not yet open, closed, cancelled), the registration opening or closing date is shown, and events that are not open get a secondary 查看賽事資訊 button. A single search result keeps its column width.
+
+## V0.11.0
+Announcements and simulated notification mail: organizers publish on the event page, by e-mail or both, with templates, pinning, recipients by payment status and category, and a scheduled time. Published announcements can be corrected or withdrawn without mailing again; cancelling an event stops waiting ones and shows the notice on the event page. No mail is really sent: messages are listed in the simulated mail queue.
