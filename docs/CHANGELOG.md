@@ -70,3 +70,6 @@ Event search by keyword, county, month, type, format, period and open registrati
 
 ## V0.18.0
 Refund rules as large races write them: a fixed last day, a share for a cancelled race, special reasons with proof until race day, one transfer per place, and three presets. The sample events now follow the rules written on their pages. Data already stored in a browser keeps its old rules until it is reset. Tests: the last minute, special reasons, proof, second transfer, presets, limits.
+
+## V0.19.0
+Refund floor of ordinary running events: the kind of race, the shipping date, rules below the floor cannot be saved, the fee shrinks to what the floor leaves, special reasons after the race, who is responsible for a cancellation, and postponement as a step of its own. The sample running events follow the guideline; the city marathon keeps its own rules. Data already stored in a browser keeps its old rules until it is reset. Tests: last days of each period, minimum on approval, did not start, both causes, orders placed after the notice.
