@@ -1,7 +1,7 @@
 'use strict';
 // Fictional registration changes and awards (backend V1.0.18), stored only in this browser.
 // Contact details change at once; category changes and transfers wait for the organizer. No money moves.
-const DC_KIND={profile:'資料修改',category:'換組',transfer:'名額轉讓'},DC_STATUS={applied:'已生效',pending:'待審核',approved:'已核准',rejected:'未核准',withdrawn:'已撤回'};
+const DC_KIND={profile:'資料修改',category:'換組',transfer:'名額轉讓',correction:'主辦方更正'},DC_STATUS={applied:'已生效',pending:'待審核',approved:'已核准',rejected:'未核准',withdrawn:'已撤回'};
 const DC_FIELDS=[['mobile','手機'],['email','Email'],['shirt_size','衣服尺寸'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急電話'],['club','跑團']];
 const DC_SIZES=['XS','S','M','L','XL','2XL','3XL'],DC_GENDER={M:'男',F:'女',X:'其他'};
 function changesEnsure(){db.changes??=[];db.changeSeq??=0;db.changeSettings??={};db.awardRules??={}}
@@ -29,6 +29,29 @@ function dcResolve(id,approve,note=''){
  Object.assign(c,{status:approve?'approved':'rejected',note,detail:dcSummary(c)});
  if(o.email&&db.account)acMail(o.email,'報名'+DC_KIND[c.kind]+'申請結果：'+(approve?'已核准':'未核准'));save()}
 
+// Correction by the organizer, including name, gender and birthday. The log keeps field names, never the values.
+function dcCorrect(orderId,i,data,note='',keep=false){
+ if(!demoCanWrite())throw Error('檢視人員不能修改');let o=db.orders.find(x=>x.id===orderId),m=o?.members[+i];if(!m)throw Error('找不到跑者');orgAssert(o.event);
+ if(!['pending','paid'].includes(o.status))throw Error('訂單已取消或逾期，不能更正');if(o.erased||db.account.purged[o.event])throw Error('個人資料已刪除，不能更正');
+ if(db.changes.some(c=>c.order===o.id&&c.member===+i&&c.status==='pending'))throw Error('此跑者有一筆待審核的異動申請，請先處理');
+ note=String(note).trim().slice(0,500);if(!note)throw Error('請填寫更正原因');let e=event(o.event),allowed=activeFields(e).map(f=>f[0]).filter(k=>k!=='category'),fields=Object.keys(data).filter(k=>allowed.includes(k)&&String(data[k]).trim()!==String(m[k]??''));
+ if(!fields.length)throw Error('沒有任何變更');let next={...m};for(let k of fields)next[k]=String(data[k]).trim();
+ for(let k of fields){if(!next[k]&&fieldMode(e,k)==='required')throw Error('必填欄位不可空白');if(next[k])dcCheckPhone(k,next[k])}
+ if(next.birthday&&(!/^\d{4}-\d\d-\d\d$/.test(next.birthday)||next.birthday>e.date))throw Error('出生日期不正確');
+ let bad=fields.some(k=>['birthday','gender'].includes(k))?eligibility(next,e):'';if(bad&&!keep)throw Error(bad+'。請確認資料，或勾選「仍保留在原組別」');
+ for(let r of db.results.filter(r=>m.bib&&r.event===o.event&&r.bib===m.bib))for(let k of ['name','gender','birthday'])if(fields.includes(k))r[k]=next[k];
+ Object.assign(m,next);let c={id:++db.changeSeq,order:o.id,event:o.event,member:+i,kind:'correction',status:'applied',detail:{fields,...(bad?{ineligible:true}:{})},feeDiff:0,note,at:new Date().toISOString().slice(0,16).replace('T',' '),by:demoRole()};db.changes.push(c);
+ if(o.email)acMail(o.email,'報名資料已更正：'+fields.map(dcLabel).join('、'),'',orgOf(o.event));save();return{...c,certificate:!!m.bib&&fields.some(k=>['name','gender','birthday'].includes(k))&&demoCertActive(o.event,m.bib)}}
+const dcLabel=k=>allFields.find(f=>f[0]===k)?.[1]||k;
+function runnerEditPage(orderId,i){let o=db.orders.find(x=>x.id===orderId),m=o?.members[+i];if(!m||!demoCanWrite()||!orgMine(o.event))return admin();let e=event(o.event),log=db.changes.filter(c=>c.order===o.id&&c.member===+i).slice().reverse();
+ let field=([k,label,type])=>{let need=fieldMode(e,k)==='required'?' required':'',v=m[k]??'',opts=k==='gender'?Object.entries(DC_GENDER):k==='shirt_size'?DC_SIZES.map(s=>[s,s]):extraOptions[k];return '<label>'+esc(label)+(opts?'<select name="'+k+'"'+need+'><option value="">請選擇</option>'+opts.map(([a,t])=>'<option value="'+a+'" '+(a===v?'selected':'')+'>'+t+'</option>').join('')+'</select>':'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'"'+need+'>')+'</label>'};
+ dcRender('<a href="#orderadmin">← 報名訂單管理</a><h1>更正跑者資料（展示）</h1><p>'+esc(e.name)+' · '+esc(m.category)+' · 訂單 '+esc(o.id.slice(0,8))+'</p><p id="flash" class="tag"></p>'
+  +'<form class="card" data-dcf="fix"><p class="muted">系統會記錄處理角色、時間、原因與更正的欄位（不記錄內容），並模擬寄信通知。</p>'+(dcHasResult(o,m)?'<p><strong>這位跑者已有成績</strong>：更正性別或出生日期會改變分組名次。</p>':'')+'<div class="grid">'+activeFields(e).filter(f=>f[0]!=='category').map(field).join('')+'</div><label>更正原因（會寄給跑者）<input name="note" maxlength="500" required></label><label><input type="checkbox" name="keep"> 更正後不符合組別資格時，仍保留在原組別</label><button>儲存更正</button></form>'
+  +(o.status==='pending'?'<form class="card" data-dcf="drop"><h2>取消這位跑者的報名（未繳費）</h2><p>'+(o.members.length>1?'其他跑者仍可繳費，訂單金額會減少 '+money(rfShare(o,[+i]).total)+'。':'這是訂單中唯一的跑者，會取消整筆訂單。')+'</p><label>取消原因<input name="note" maxlength="500" required></label><button class="secondary">取消報名</button></form>':'')
+  +(log.length?'<div class="card"><h2>異動紀錄</h2>'+table(['時間','類型','狀態','欄位','說明'],log.map(c=>[esc(c.at),DC_KIND[c.kind],DC_STATUS[c.status],esc((c.detail.fields||[]).map(dcLabel).join('、'))+(c.detail.ineligible?'（保留於不符資格的組別）':''),esc(c.note||'—')]))+'</div>':''),{
+  fix:d=>{let r=dcCorrect(o.id,i,d,d.note,!!d.keep);dcFlash='已更正：'+r.detail.fields.map(dcLabel).join('、')+(r.certificate?'。已發行的證書請重新發行。':'')},
+  drop:d=>{demoCancelRunners(o.id,[+i],d.note);location.hash='orderadmin';return false}})}
+
 // Awards: rules in order; with exclusive, a runner wins only the first award they reach and the next runner moves up.
 function dcRows(eid,publicOnly){let e=event(eid);return db.results.filter(r=>r.event===eid&&(!publicOnly||r.published)&&r.status==='FINISH').map(r=>{let age=ageAt(r.birthday,e.date);return{...r,ms:seconds(r.chip),band:Number.isFinite(age)?Math.floor(age/10)*10:null}})}
 function dcGroup(scope,r){if(scope==='overall')return '';if(!DC_GENDER[r.gender])return null;if(scope==='gender')return DC_GENDER[r.gender];return r.band==null?null:DC_GENDER[r.gender]+' '+r.band+'–'+(r.band+9)+' 歲'}
@@ -50,7 +73,7 @@ function changeOrderPage(orderId,i){let o=db.orders.find(x=>x.id===orderId);if(!
    +(f==='profile'?'<form data-dcf="req" data-m="'+k+'" data-k="profile"><p class="muted">只填要修改的欄位，空白表示不變。</p>'+DC_FIELDS.map(([n,l])=>n==='shirt_size'?'<label>'+l+'<select name="'+n+'"><option value="">不變</option>'+DC_SIZES.map(s=>'<option>'+s+'</option>').join('')+'</select></label>':'<label>'+l+'<input name="'+n+'"></label>').join('')+'<button>送出修改</button></form>':'')
    +(f==='category'?'<form data-dcf="req" data-m="'+k+'" data-k="category"><label>新組別<select name="category">'+e.categories.filter(c=>c.code!==m.category).map(c=>'<option value="'+esc(c.code)+'">'+esc(c.name)+'（'+money(price(e,c))+(used(e.id,c.code)>=c.quota?'，已額滿':'')+'）</option>').join('')+'</select></label><p class="muted">費用不同時只記錄差額，由主辦方另行處理。</p><button>送出換組申請</button></form>':'')
    +(f==='transfer'?'<form data-dcf="req" data-m="'+k+'" data-k="transfer"><p class="muted">填寫接手跑者的資料（請用虛構資料），主辦方核准後生效，號碼布不變。</p><label>姓名<input name="name" required></label><label>性別<select name="gender"><option value="M">男</option><option value="F">女</option><option value="X">其他</option></select></label><label>出生日期<input name="birthday" type="date" required></label>'+DC_FIELDS.map(([n,l])=>'<label>'+l+'<input name="'+n+'"></label>').join('')+'<button>送出轉讓申請</button></form>':'')+'</div>'}).join('')
-  +'<div class="card"><h2>申請紀錄</h2>'+(hist.length?hist.map(c=>'<p>#'+c.id+' '+DC_KIND[c.kind]+' · '+DC_STATUS[c.status]+(c.kind==='category'?' · '+esc(c.detail.from)+' → '+esc(c.detail.to)+(c.feeDiff?' · 差額 '+dcMoney(c.feeDiff):''):c.detail?.fields?' · '+esc(c.detail.fields.map(k=>DC_FIELDS.find(f=>f[0]===k)?.[1]||k).join('、')):'')+(c.note?' · '+esc(c.note):'')+' · '+esc(c.at)+(c.status==='pending'?' <button class="secondary" data-dc="withdraw" data-id="'+c.id+'">撤回</button>':'')+'</p>').join(''):'<p class="muted">沒有紀錄</p>')+'</div>',{
+  +'<div class="card"><h2>申請紀錄</h2>'+(hist.length?hist.map(c=>'<p>#'+c.id+' '+DC_KIND[c.kind]+' · '+DC_STATUS[c.status]+(c.kind==='category'?' · '+esc(c.detail.from)+' → '+esc(c.detail.to)+(c.feeDiff?' · 差額 '+dcMoney(c.feeDiff):''):c.detail?.fields?' · '+esc(c.detail.fields.map(dcLabel).join('、')):'')+(c.note?' · '+esc(c.note):'')+' · '+esc(c.at)+(c.status==='pending'?' <button class="secondary" data-dc="withdraw" data-id="'+c.id+'">撤回</button>':'')+'</p>').join(''):'<p class="muted">沒有紀錄</p>')+'</div>',{
   pick:d=>{window.dcForm={member:+d.m,kind:d.k}},
   req:d=>{let data={...d};for(let k of ['m','k','dcf','submit'])delete data[k];let c=dcRequest(o.id,+d.m,d.k,data);window.dcForm=null;dcFlash=c.status==='applied'?'已更新：'+c.detail.fields.map(k=>DC_FIELDS.find(f=>f[0]===k)[1]).join('、'):'已送出申請'+(c.feeDiff?'，費用差額 '+dcMoney(c.feeDiff):'')},
   withdraw:d=>{dcWithdraw(d.id);dcFlash='已撤回'}})}
@@ -58,7 +81,7 @@ function changeAdminPage(){if(!demoCanWrite())return admin();let rows=db.changes
  dcRender('<a href="#admin">← 返回後台</a><h1>報名異動審核（展示）</h1><p id="flash" class="tag"></p>'
   +(!myEvents().length?'<p class="muted">還沒有賽事。</p>':'<form class="card" data-dcf="settings"><h2>異動設定</h2><label>賽事<select name="event">'+myEvents().map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join('')+'</select></label><label>異動截止（空白＝報名截止）<input name="deadline" type="datetime-local"></label><label><input type="checkbox" name="transfer"> 開放名額轉讓</label><button>儲存設定</button><p class="muted">'+myEvents().map(e=>esc(e.name)+'：截止 '+esc(dcDeadline(e).replace('T',' '))+(dcSettings(e.id).transfer?'，可轉讓':'')).join('<br>')+'</p></form>')
   +(rows.length?rows.map(c=>{let o=db.orders.find(x=>x.id===c.order),m=o?.members[c.member];return '<div class="card"><h3>#'+c.id+' '+DC_KIND[c.kind]+' · '+DC_STATUS[c.status]+'</h3><p>'+esc(event(c.event)?.name)+' · '+esc(m?.name)+' · '+esc(m?.category)+' · 訂單 '+esc(orderStatus(o?.status))+' · '+esc(c.at)+'</p>'
-   +(c.kind==='category'?'<p>'+esc(c.detail.from)+' → '+esc(c.detail.to)+' · 費用差額 '+dcMoney(c.feeDiff)+(o?.status==='paid'&&c.feeDiff?'（已付款，差額需另行處理）':'')+'</p>':'')+(c.kind==='transfer'&&c.detail.runner?'<p>接手跑者：'+esc(c.detail.runner.name)+'（'+esc(DC_GENDER[c.detail.runner.gender]||'')+'，'+esc(c.detail.runner.birthday)+'）</p>':'')+(c.note?'<p>說明：'+esc(c.note)+'</p>':'')
+   +(c.kind==='category'?'<p>'+esc(c.detail.from)+' → '+esc(c.detail.to)+' · 費用差額 '+dcMoney(c.feeDiff)+(o?.status==='paid'&&c.feeDiff?'（已付款，差額需另行處理）':'')+'</p>':'')+(c.kind==='transfer'&&c.detail.runner?'<p>接手跑者：'+esc(c.detail.runner.name)+'（'+esc(DC_GENDER[c.detail.runner.gender]||'')+'，'+esc(c.detail.runner.birthday)+'）</p>':'')+(c.kind==='correction'?'<p>更正欄位：'+esc(c.detail.fields.map(dcLabel).join('、'))+'</p>':'')+(c.note?'<p>說明：'+esc(c.note)+'</p>':'')
    +(c.status==='pending'?'<form data-dcf="resolve" data-id="'+c.id+'"><label>說明（退回必填）<input name="note"></label><button name="ok" value="1">核准</button> <button name="ok" value="0" class="secondary">退回</button></form>':'')+'</div>'}).join(''):'<div class="card"><p class="muted">目前沒有申請。到「私人訂單查詢」開啟一筆訂單，按「報名異動」試試。</p></div>'),{
   settings:d=>{let e=event(d.event);if(d.deadline&&d.deadline.slice(0,10)>e.date)throw Error('異動截止不可晚於比賽日');db.changeSettings[d.event]={deadline:d.deadline||'',transfer:!!d.transfer};save();dcFlash='已儲存'},
   resolve:d=>{dcResolve(d.id,d.submit==='1',d.note);dcFlash=d.submit==='1'?'已核准':'已退回'}})}
@@ -73,4 +96,4 @@ function awardAdminPage(eid){if(!demoCanWrite())return admin();let e=event(eid)|
 function awardPublicPage(eid){let evs=db.events.filter(e=>e.published&&db.awardRules[e.id]?.rules.length),e=event(eid)||evs[0];
  app.innerHTML='<h1>得獎名單</h1>'+(e?'<label>賽事<select id="awardEvent">'+evs.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===e.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><div class="card">'+table(['獎項','組別','分組','名次','號碼布','姓名','晶片時間'],dcAwards(e.id,true).map(x=>[esc(x.award),esc(x.category),esc(x.group||'—'),x.place,esc(x.bib),esc(maskName(x.name)),esc(x.chip)]))+'</div>':'<p class="muted">尚未公布得獎名單。</p>');
  document.querySelector('#awardEvent')?.addEventListener('change',ev=>{location.hash='awards/'+encodeURIComponent(ev.target.value)})}
-function changesRoute(p,id,bib){switch(p){case'changeorder':changeOrderPage(id,bib);return true;case'changeadmin':changeAdminPage();return true;case'awardadmin':awardAdminPage(id);return true;case'awards':awardPublicPage(id);return true}return false}
+function changesRoute(p,id,bib){switch(p){case'runneredit':runnerEditPage(id,bib);return true;case'changeorder':changeOrderPage(id,bib);return true;case'changeadmin':changeAdminPage();return true;case'awardadmin':awardAdminPage(id);return true;case'awards':awardPublicPage(id);return true}return false}

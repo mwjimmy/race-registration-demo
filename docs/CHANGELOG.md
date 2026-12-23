@@ -58,3 +58,6 @@ Operations report per event: registration trend chart, income, categories, gende
 
 ## V0.14.0
 Cancellation and refund of paid orders: refund rules per event, runner request with the expected amount, organizer approval, direct cancellation, payout record, and refund totals in the operations report. Tests: tiers and dates, amounts, released places, permissions.
+
+## V0.15.0
+Cancelling some runners of a group order (paid with refund, or unpaid), with each runner's share of the fee, and corrections of runner details by the organizer with a reason and a log of field names. Tests: shares and totals, places and gifts, check-in positions, erasure, eligibility, permissions.
