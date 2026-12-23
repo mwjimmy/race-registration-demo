@@ -76,3 +76,6 @@ Refund floor of ordinary running events: the kind of race, the shipping date, ru
 
 ## V0.20.0
 Payments recorded by the organizer: single entries, undo with a reason, late payments of expired orders, Excel reconciliation with a preview, and payment instructions per event. Simulated mail for a new registration, one payment reminder, a received payment, a corrected payment, and the order links again by e-mail. Orders without a price are complete at once. Paid sample orders get a matching record. Tests: entry checks, undo limits, full categories, reminder times, Excel rows, permissions, erasure.
+
+## V0.21.0
+Runners report a transfer on their order page; the organizer confirms it in one step or returns it with a reason, and the first report keeps the place for up to 72 hours. Category changes on paid orders leave a fee difference that is collected, paid back or waived, can be undone, and becomes part of the order total. Simulated mail when an unpaid order expires. Tests: entry checks, extra time, replaced reports, late reports, later changes, undone payments, refunds, permissions, erasure.
