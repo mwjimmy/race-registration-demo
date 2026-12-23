@@ -49,3 +49,6 @@ Event list layout: the cover shows the race date instead of an oversized RUN / y
 
 ## V0.11.0
 Announcements and simulated notification mail: organizers publish on the event page, by e-mail or both, with templates, pinning, recipients by payment status and category, and a scheduled time. Published announcements can be corrected or withdrawn without mailing again; cancelling an event stops waiting ones and shows the notice on the event page. No mail is really sent: messages are listed in the simulated mail queue.
+
+## V0.12.0
+Batch certificates per event and category with a preview of who is skipped and why, simulated certificate mail (runner's address, otherwise the order contact; optional), also for single issues, and certificate links on the order page. Revoked certificates only come back through a single issue. Tests: plan, category filter, mail recipients, no duplicates, revoke, permissions.
