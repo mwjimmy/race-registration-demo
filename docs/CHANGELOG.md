@@ -73,3 +73,6 @@ Refund rules as large races write them: a fixed last day, a share for a cancelle
 
 ## V0.19.0
 Refund floor of ordinary running events: the kind of race, the shipping date, rules below the floor cannot be saved, the fee shrinks to what the floor leaves, special reasons after the race, who is responsible for a cancellation, and postponement as a step of its own. The sample running events follow the guideline; the city marathon keeps its own rules. Data already stored in a browser keeps its old rules until it is reset. Tests: last days of each period, minimum on approval, did not start, both causes, orders placed after the notice.
+
+## V0.20.0
+Payments recorded by the organizer: single entries, undo with a reason, late payments of expired orders, Excel reconciliation with a preview, and payment instructions per event. Simulated mail for a new registration, one payment reminder, a received payment, a corrected payment, and the order links again by e-mail. Orders without a price are complete at once. Paid sample orders get a matching record. Tests: entry checks, undo limits, full categories, reminder times, Excel rows, permissions, erasure.
