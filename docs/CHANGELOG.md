@@ -67,3 +67,6 @@ Audit log (操作紀錄) for the organizer owner and for the platform, with filt
 
 ## V0.17.0
 Event search by keyword, county, month, type, format, period and open registration, kept in the address. Upload of event covers and certificate backgrounds, made smaller and stored in this browser only; a full browser store keeps the last saved state. Tests: every filter, escaping, accepted picture data, spreadsheet export without pictures, full storage.
+
+## V0.18.0
+Refund rules as large races write them: a fixed last day, a share for a cancelled race, special reasons with proof until race day, one transfer per place, and three presets. The sample events now follow the rules written on their pages. Data already stored in a browser keeps its old rules until it is reset. Tests: the last minute, special reasons, proof, second transfer, presets, limits.
