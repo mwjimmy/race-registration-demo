@@ -61,3 +61,6 @@ Cancellation and refund of paid orders: refund rules per event, runner request w
 
 ## V0.15.0
 Cancelling some runners of a group order (paid with refund, or unpaid), with each runner's share of the fee, and corrections of runner details by the organizer with a reason and a log of field names. Tests: shares and totals, places and gifts, check-in positions, erasure, eligibility, permissions.
+
+## V0.16.0
+Audit log (操作紀錄) for the organizer owner and for the platform, with filters and CSV. To-do card on the organizer and platform pages, counted from the records, and simulated reminder mail for new applications and refund requests. The log shows roles instead of accounts and keeps the latest 500 entries in this browser. Tests: refused, nested and vendor actions, counts, filters, roles and organizer scope.
