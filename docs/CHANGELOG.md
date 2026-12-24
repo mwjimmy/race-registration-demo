@@ -79,3 +79,6 @@ Payments recorded by the organizer: single entries, undo with a reason, late pay
 
 ## V0.21.0
 Runners report a transfer on their order page; the organizer confirms it in one step or returns it with a reason, and the first report keeps the place for up to 72 hours. Category changes on paid orders leave a fee difference that is collected, paid back or waived, can be undone, and becomes part of the order total. Simulated mail when an unpaid order expires. Tests: entry checks, extra time, replaced reports, late reports, later changes, undone payments, refunds, permissions, erasure.
+
+## V0.22.0
+Registration entered by the organizer for walk-ins, phone calls and sponsored places: source, waived entry fee, extra places in a full category, payment recorded at once, and an order link to hand over when there is no e-mail. The source appears in the order list and the report. Runners report the transfer for a category-change difference and the organizer confirms or returns it. Tests: entry checks, closed registration, full categories, stock, waived fees, permissions, reported, replaced and void differences.

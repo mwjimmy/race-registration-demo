@@ -7,6 +7,8 @@ const PY_HEADER=['訂單編號','聯絡 Email','跑者','應繳金額','繳費�
 const pyOrder=id=>db.orders.find(o=>o.id===id),pyLive=o=>(db.payments||[]).find(p=>p.order===o.id&&!p.undoneAt),pyShort=o=>esc(o.id.slice(0,8));
 const pyInfo=eid=>db.payInfo?.[eid]||'',pyHow=eid=>pyInfo(eid)||'主辦單位尚未在系統提供繳費方式，請向主辦單位確認。';
 const pyLink=o=>'#order/'+encodeURIComponent(o.id),pyMail=(o,subject)=>{if(o.email)acMail(o.email,'【'+event(o.event).name+'】'+subject,pyLink(o),orgOf(o.event))};
+// An order entered by the organizer may have been paid before it was typed in.
+const pyDeskOrder=o=>(o.source||'online')!=='online';
 const pyTime=t=>new Date(t).toLocaleString('zh-TW');
 function paymentsEnsure(){
  db.payReports??=[];db.payReportMail??={};
@@ -29,7 +31,7 @@ function pyInput(d,now=Date.now()){
 }
 function pyProblem(o,p){
  if(o.status==='paid')return '這筆訂單已繳費';if(o.status==='cancelled')return '這筆訂單已取消，請直接退款給付款人';if(o.erased)return '這筆訂單的個人資料已刪除，不能登記';
- if(o.created&&p.paidOn<twDate(o.created))return '付款日期早於報名日期';return p.amount!==o.total&&!p.note?'金額與應繳金額不同時，請在備註說明原因':'';
+ if(!pyDeskOrder(o)&&o.created&&p.paidOn<twDate(o.created))return '付款日期早於報名日期';return p.amount!==o.total&&!p.note?'金額與應繳金額不同時，請在備註說明原因':'';
 }
 // An expired order gave its places and stock back; they must still be free.
 function pyRestorable(o){
@@ -79,20 +81,23 @@ async function pyWorkbook(eid){let wb=book('payment');excelSheet(wb,'Payments',P
 
 // Transfers reported by runners, fee differences of category changes, and mail about expired orders (backend V1.0.37, src/settlement.php).
 const PY_HOLD=72*PY_HOUR,PY_RETRY=24*PY_HOUR,PY_REPORTS=10;
-const pyWaiting=o=>(db.payReports||[]).find(r=>r.order===o.id&&r.status==='pending'),pyLastReport=o=>(db.payReports||[]).filter(r=>r.order===o.id&&r.status!=='withdrawn').at(-1);
+// A report belongs to the order, or to one fee difference of it (r.change).
+const pyReports=(o,cid=0)=>(db.payReports||[]).filter(r=>r.order===o.id&&(r.change||0)===cid),pyWaiting=(o,cid)=>pyReports(o,cid).find(r=>r.status==='pending'),pyLastReport=(o,cid)=>pyReports(o,cid).filter(r=>r.status!=='withdrawn').at(-1);
 // A new report replaces the waiting one. Only the first gives extra time, so a slow check does not cost the place.
 function pyReport(orderId,d,now=Date.now()){
- let o=pyOrder(orderId);if(!o)throw Error('找不到這筆訂單');let p=pyInput({...d,method:'transfer',note:''},now);if(!p.ref)throw Error('帳號末五碼必須是 5 位數字，請不要填完整帳號');if(!p.amount)throw Error('匯款金額格式錯誤');
- if(o.status==='paid')throw Error('這筆訂單已繳費');if(o.status==='cancelled')throw Error('這筆訂單已取消，請聯絡主辦單位');if(o.erased)throw Error('這筆訂單的個人資料已刪除');if(mkMeta(o.event).cancelledAt)throw Error('賽事已停辦，請聯絡主辦單位');if(o.created&&p.paidOn<twDate(o.created))throw Error('付款日期早於報名日期');
- let mine=db.payReports.filter(r=>r.order===o.id),old=pyWaiting(o),held=old?.held||0;if(mine.length>=PY_REPORTS)throw Error('回報次數已達上限，請直接聯絡主辦單位');if(old)old.status='withdrawn';
+ let o=pyOrder(orderId),cid=Number(d.change)||0;if(!o)throw Error('找不到這筆訂單');let p=pyInput({...d,method:'transfer',note:''},now);if(!p.ref)throw Error('帳號末五碼必須是 5 位數字，請不要填完整帳號');if(!p.amount)throw Error('匯款金額格式錯誤');
+ if(!cid&&o.status==='paid')throw Error('這筆訂單已繳費');if(o.status==='cancelled')throw Error('這筆訂單已取消，請聯絡主辦單位');if(o.erased)throw Error('這筆訂單的個人資料已刪除');if(mkMeta(o.event).cancelledAt)throw Error('賽事已停辦，請聯絡主辦單位');if(!pyDeskOrder(o)&&o.created&&p.paidOn<twDate(o.created))throw Error('付款日期早於報名日期');
+ if(cid){let c=db.changes.find(x=>x.id===cid&&x.order===o.id);if(!c)throw Error('找不到這筆差額');if(o.status!=='paid'||c.settle!=='due'||c.feeDiff<=0)throw Error('這筆差額已處理，請重新整理')}
+ let mine=pyReports(o,cid),old=pyWaiting(o,cid),held=old?.held||0;if(mine.length>=PY_REPORTS)throw Error('回報次數已達上限，請直接聯絡主辦單位');if(old)old.status='withdrawn';
  if(o.status==='pending'&&!mine.length&&o.expires<now+PY_HOLD){held=o.expires;o.expires=now+PY_HOLD}
- db.payReports.push({id:++db.paySeq,order:o.id,event:o.event,paidOn:p.paidOn,amount:p.amount,ref:p.ref,status:'pending',held,note:'',at:pyTime(now)});
+ db.payReports.push({id:++db.paySeq,order:o.id,event:o.event,...(cid?{change:cid}:{}),paidOn:p.paidOn,amount:p.amount,ref:p.ref,status:'pending',held,note:'',at:pyTime(now)});
  if(!old&&!(now-(db.payReportMail[o.event]||0)<PY_HOUR)){db.payReportMail[o.event]=now;acMail(ssOrg(orgOf(o.event))?.email||'','【待辦】有跑者回報匯款：'+event(o.event).name,'#payadmin/'+encodeURIComponent(o.event),orgOf(o.event))}save();
 }
 function pyReportResolve(id,ok,note,now=Date.now()){
  let r=db.payReports.find(x=>x.id===+id);if(!r)throw Error('找不到這筆回報');let o=pyOrder(r.order);pyWrite(o);note=String(note||'').trim().slice(0,200);if(r.status!=='pending')throw Error('這筆回報已處理或已由跑者更新，請重新整理');
- if(ok)pyApply(o,pyInput({method:'transfer',paidOn:r.paidOn,amount:r.amount,ref:r.ref,note},now),'report',now);
- else{if(!note)throw Error('請填寫退回說明');Object.assign(r,{status:'rejected',note});if(o.status==='pending')o.expires=Math.max(r.held||o.expires,now+PY_RETRY);pyMail(o,'匯款回報未核對成功：'+note)}save();
+ if(ok&&r.change)pySettle(r.change,{method:'transfer',paidOn:r.paidOn,amount:r.amount,ref:r.ref,note});
+ else if(ok)pyApply(o,pyInput({method:'transfer',paidOn:r.paidOn,amount:r.amount,ref:r.ref,note},now),'report',now);
+ else{if(!note)throw Error('請填寫退回說明');Object.assign(r,{status:'rejected',note});if(o.status==='pending')o.expires=Math.max(r.held||o.expires,now+PY_RETRY);pyMail(o,(r.change?'換組差額':'')+'匯款回報未核對成功：'+note)}save();
 }
 // Differences. m.fee and the order total hold what was really charged; a settled difference is added there.
 const pyMember=c=>pyOrder(c.order)?.members[c.member],pyDiffs=eid=>db.changes.filter(c=>c.event===eid&&['due','done'].includes(c.settle)&&pyOrder(c.order)?.status==='paid').reverse();
@@ -104,7 +109,7 @@ function pyCategoryApproved(c,o,m){let diff=c.detail.fee-(m.fee??0);if(o.status=
 function pyDiffOpen(id){let c=db.changes.find(x=>x.id===+id),o=c&&pyOrder(c.order);pyWrite(o);if(o.status!=='paid')throw Error('訂單目前不是已繳費，不能處理差額');if(rfPending(o))throw Error('訂單有待審核的退費申請，請先處理退費');return[c,o]}
 function pySettle(id,d){
  let [c,o]=pyDiffOpen(id),p=pyInput(d),max=Math.abs(c.feeDiff);if(c.settle!=='due')throw Error('這筆差額已處理，請重新整理');if(p.amount>max)throw Error('金額不可超過差額');if(p.amount!==max&&!p.note)throw Error('金額與差額不同時，請填寫說明');
- let signed=c.feeDiff<0?-p.amount:p.amount;if(o.total+signed<0)throw Error('退還金額超過訂單已收金額');Object.assign(c,{settle:'done',settled:{...p,amount:signed}});pyReprice(o,pyMember(c),signed);pyMail(o,'換組差額'+pyDone(c));save();
+ let signed=c.feeDiff<0?-p.amount:p.amount;if(o.total+signed<0)throw Error('退還金額超過訂單已收金額');Object.assign(c,{settle:'done',settled:{...p,amount:signed}});pyReprice(o,pyMember(c),signed);let w=pyWaiting(o,c.id);if(w)w.status='recorded';pyMail(o,'換組差額'+pyDone(c));save();
 }
 function pySettleUndo(id,reason){
  let [c,o]=pyDiffOpen(id);reason=String(reason||'').trim().slice(0,200);if(!reason)throw Error('請填寫撤銷原因');if(c.settle!=='done')throw Error('這筆差額已處理，請重新整理');if(db.changes.some(x=>x.id>c.id&&x.order===c.order&&x.member===c.member&&x.kind==='category'&&x.status==='approved'))throw Error('跑者之後又換過組別，不能撤銷這筆差額');if(o.total-c.settled.amount<0)throw Error('退還金額超過訂單已收金額');
@@ -112,30 +117,30 @@ function pySettleUndo(id,reason){
 }
 function pyExpired(o){if(event(o.event)&&!mkMeta(o.event).cancelledAt&&Date.now()-o.expires<7*864e5)pyMail(o,'報名逾期未繳費，名額已釋出'+(pyWaiting(o)?'（您回報的匯款仍待核對）':''))}
 const pyMethods='<label>方式<select name="method">'+Object.entries(PY_METHOD).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>',pyDigits=(label,need)=>'<label>'+label+'<input name="ref" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off"'+(need?' required':'')+'></label>';
-function pyReportCards(list){return list.map(r=>{let o=pyOrder(r.order),gone=o.status==='cancelled';return '<form class="payitem" data-dcf="report" data-id="'+r.id+'"><p><strong>訂單 '+pyShort(o)+'</strong> · '+esc(o.members.map(m=>m.name).join('、'))+'</p><p>'+esc(r.paidOn)+' 匯款 '+money(r.amount)+' · 末五碼 '+esc(r.ref||'—')+'</p><p class="muted">'+esc(r.at)+' 回報'+(o.status==='pending'?' · 名額保留至 '+esc(pyTime(o.expires)):'')+'</p>'+(gone?'<p>訂單已取消：若確實收到款項，請直接退款給付款人，再用「退回」結案。</p>':(o.status==='expired'?'<p>訂單已逾期：登記時會重新保留名額，名額不足則無法登記。</p>':'')+(r.amount===o.total?'':'<p>回報金額與應繳 '+money(o.total)+' 不同，登記時必須填寫說明。</p>'))+'<label>說明（退回時必填，會寄給跑者）<input name="note" maxlength="200"></label>'+(gone?'':'<button name="ok" value="1">核對無誤，登記收款</button> ')+'<button name="ok" value="0" class="secondary">退回</button></form>'}).join('')}
+function pyReportCards(list){return list.map(r=>{let o=pyOrder(r.order),c=r.change&&db.changes.find(x=>x.id===r.change),dead=o.status==='cancelled',gone=dead||(c&&(c.settle!=='due'||r.amount>c.feeDiff));return '<form class="payitem" data-dcf="report" data-id="'+r.id+'"><p><strong>訂單 '+pyShort(o)+'</strong> · '+esc(o.members.map(m=>m.name).join('、'))+(c?' · 換組差額（'+esc(c.detail.from)+' → '+esc(c.detail.to)+'）':'')+'</p><p>'+esc(r.paidOn)+' 匯款 '+money(r.amount)+' · 末五碼 '+esc(r.ref||'—')+'</p><p class="muted">'+esc(r.at)+' 回報'+(o.status==='pending'?' · 名額保留至 '+esc(pyTime(o.expires)):'')+'</p>'+(dead?'<p>訂單已取消：若確實收到款項，請直接退款給付款人，再用「退回」結案。</p>':c?(c.settle!=='due'?'<p>這筆差額已取消或由後續異動取代：若確實收到款項，請另行退還，再用「退回」結案。</p>':r.amount===c.feeDiff?'':'<p>回報金額與差額 '+money(c.feeDiff)+' 不同'+(r.amount>c.feeDiff?'：請在換組差額登記應收的金額並另行退還溢收，或退回請跑者更正。':'，登記時必須填寫說明。')+'</p>'):(o.status==='expired'?'<p>訂單已逾期：登記時會重新保留名額，名額不足則無法登記。</p>':'')+(r.amount===o.total?'':'<p>回報金額與應繳 '+money(o.total)+' 不同，登記時必須填寫說明。</p>'))+'<label>說明（退回時必填，會寄給跑者）<input name="note" maxlength="200"></label>'+(gone?'':'<button name="ok" value="1">核對無誤，'+(c?'登記補收':'登記收款')+'</button> ')+'<button name="ok" value="0" class="secondary">退回</button></form>'}).join('')}
 function pyDiffCards(list){return list.map(c=>{let head='<p><strong>訂單 '+esc(c.order.slice(0,8))+'</strong> · '+esc(pyMember(c)?.name)+'（'+esc(c.detail.from)+' → '+esc(c.detail.to)+'） · <strong>'+pyWant(c)+(c.settle==='done'?' · '+pyDone(c):'')+'</strong></p>',up=c.feeDiff>0;
  return c.settle==='due'?'<form class="payitem" data-dcf="settle" data-id="'+c.id+'">'+head+'<div class="grid">'+pyMethods+'<label>日期<input name="paidOn" type="date" value="'+twDate(Date.now())+'" required></label><label>'+(up?'實收金額（免收填 0）':'實退金額（不退填 0）')+'<input name="amount" type="number" min="0" value="'+Math.abs(c.feeDiff)+'" required></label>'+pyDigits('帳號末五碼（選填）')+'</div><label>說明（金額與差額不同時必填）<input name="note" maxlength="200"></label><button>'+(up?'登記補收':'登記退還')+'</button></form>'
   :'<form class="payitem" data-dcf="unsettle" data-id="'+c.id+'">'+head+'<p class="muted">'+esc(PY_METHOD[c.settled.method]+' · '+c.settled.paidOn+(c.settled.ref?' · 末五碼 '+c.settled.ref:'')+(c.settled.note?' · '+c.settled.note:''))+'</p><label>撤銷原因（會寄給跑者）<input name="reason" maxlength="200" required></label><button class="secondary">撤銷差額登記</button></form>'}).join('')}
-const pySettleActs={report:d=>{pyReportResolve(d.id,d.submit==='1',d.note);dcFlash=d.submit==='1'?'已登記收款，並產生通知信':'已退回，並產生通知信'},settle:d=>{pySettle(d.id,d);dcFlash='已登記差額，並產生通知信'},unsettle:d=>{pySettleUndo(d.id,d.reason);dcFlash='已撤銷差額登記'}};
-function pyReportForm(o){
- let r=pyLastReport(o),wait=r?.status==='pending';
+const pySettleActs={report:d=>{pyReportResolve(d.id,d.submit==='1',d.note);dcFlash=d.submit==='1'?'已登記'+(db.payReports.find(r=>r.id===+d.id)?.change?'換組差額':'收款')+'，並產生通知信':'已退回，並產生通知信'},settle:d=>{pySettle(d.id,d);dcFlash='已登記差額，並產生通知信'},unsettle:d=>{pySettleUndo(d.id,d.reason);dcFlash='已撤銷差額登記'}};
+function pyReportForm(o,c){
+ let r=pyLastReport(o,c?.id),wait=r?.status==='pending';
  return (r?'<div class="payitem" role="status"><strong>'+(wait?'已回報匯款，等待主辦單位核對':r.status==='rejected'?'上次回報未核對成功':'上次回報已處理')+'</strong><p>'+esc(r.paidOn)+' · '+money(r.amount)+' · 末五碼 '+esc(r.ref||'—')+'</p>'+(r.note?'<p>主辦單位說明：'+esc(r.note)+'</p>':'')+'</div>':'')
-  +'<details><summary>'+(wait?'更正回報內容':'我已匯款，回報給主辦單位')+'</summary><form id="reportForm"><div class="grid"><label>匯款日期<input name="paidOn" type="date" value="'+twDate(Date.now())+'" required></label><label>匯款金額（元）<input name="amount" type="number" min="1" value="'+Number(o.total)+'" required></label>'+pyDigits('匯款帳號末五碼',true)+'</div><p class="muted">請用虛構資料。只需要末五碼，主辦單位核對後會模擬寄信通知。</p><button>送出回報</button></form><p id="reportError" class="error" role="alert"></p></details>';
+  +'<details><summary>'+(wait?'更正回報內容':c?'我已補繳，回報給主辦單位':'我已匯款，回報給主辦單位')+'</summary><form class="reportForm"><input type="hidden" name="change" value="'+(c?.id||0)+'"><div class="grid"><label>匯款日期<input name="paidOn" type="date" value="'+twDate(Date.now())+'" required></label><label>匯款金額（元）<input name="amount" type="number" min="1" value="'+Number(c?c.feeDiff:o.total)+'" required></label>'+pyDigits('匯款帳號末五碼',true)+'</div><p class="muted">請用虛構資料。只需要末五碼，主辦單位核對後會模擬寄信通知。</p><button>送出回報</button><p class="error" role="alert"></p></form></details>';
 }
-function pyBindOrder(o){let f=document.querySelector('#reportForm');if(f)f.onsubmit=ev=>{ev.preventDefault();try{pyReport(o.id,Object.fromEntries(new FormData(f)));render()}catch(x){document.querySelector('#reportError').textContent=x.message}}}
+function pyBindOrder(o){for(let f of document.querySelectorAll('.reportForm'))f.onsubmit=ev=>{ev.preventDefault();try{pyReport(o.id,Object.fromEntries(new FormData(f)));render()}catch(x){f.querySelector('.error').textContent=x.message}}}
 
 // Pages
 const pyText=p=>PY_METHOD[p.method]+' '+money(p.amount)+(p.amount===p.total?'':'（應繳 '+money(p.total)+'）')+' · '+p.paidOn+(p.ref?' · 末五碼 '+p.ref:'')+(p.note?' · '+p.note:'');
 // The part of the runner's order page about paying.
 function pyOrderBlock(o){
  let p=pyLive(o),due=(db.changes||[]).filter(c=>c.order===o.id&&c.settle==='due'&&o.status==='paid');
- if(due.length)return '<h3>換組差額</h3><ul>'+due.map(c=>'<li>'+esc(maskName(pyMember(c).name))+'（'+esc(c.detail.from)+' → '+esc(c.detail.to)+'）：'+(c.feeDiff>0?'需補繳 ':'主辦單位將退還 ')+money(Math.abs(c.feeDiff))+'</li>').join('')+'</ul>'+(due.some(c=>c.feeDiff>0)?'<h3>繳費方式</h3><p style="white-space:pre-wrap">'+esc(pyHow(o.event))+'</p>':'');
+ if(due.length)return (due.some(c=>c.feeDiff>0)?'<h3>繳費方式</h3><p style="white-space:pre-wrap">'+esc(pyHow(o.event))+'</p>':'')+'<h3>換組差額</h3><ul>'+due.map(c=>'<li>'+esc(maskName(pyMember(c).name))+'（'+esc(c.detail.from)+' → '+esc(c.detail.to)+'）：'+(c.feeDiff>0?'需補繳 ':'主辦單位將退還 ')+money(Math.abs(c.feeDiff))+(c.feeDiff>0?pyReportForm(o,c):'')+'</li>').join('')+'</ul>';
  if(o.status==='expired')return '<p>名額已經釋出，請不要再匯款。若您已經付款，請在下方回報；還有名額時，主辦單位可以恢復報名。</p>'+pyReportForm(o);
  return o.status==='pending'?'<h3>繳費方式</h3><p style="white-space:pre-wrap">'+esc(pyHow(o.event))+'</p><p>繳費期限 '+esc(pyTime(o.expires))+'</p>'+pyReportForm(o):o.status==='paid'&&p?'<p>付款日期 '+esc(p.paidOn)+'</p>':''}
 let pyStage=null;
 function pyRecordPage(id){
  let o=pyOrder(id);if(!o||!demoCanWrite()||!orgMine(o.event))return admin();let p=pyLive(o),old=db.payments.filter(x=>x.order===o.id&&x.undoneAt),b=p?pyUndoBlock(o):'',wait=db.payReports.filter(r=>r.order===o.id&&r.status==='pending'),diffs=pyDiffs(o.event).filter(c=>c.order===o.id);
- dcRender('<p><a href="#orderadmin">← 訂單管理</a>　<a href="#payadmin/'+encodeURIComponent(o.event)+'">收款登記</a></p><h1>登記收款（展示）</h1><p id="flash" class="tag"></p><div class="card"><span class="tag">'+esc(orderStatus(o.status))+'</span><h2>'+esc(event(o.event).name)+'</h2><p>訂單 '+pyShort(o)+' · '+esc(o.members.map(m=>m.name).join('、'))+'</p><p class="metric">'+money(o.total)+'</p></div>'
+ dcRender('<p><a href="#orderadmin">← 訂單管理</a>　<a href="#payadmin/'+encodeURIComponent(o.event)+'">收款登記</a></p><h1>登記收款（展示）</h1><p id="flash" class="tag"></p><div class="card"><span class="tag">'+esc(orderStatus(o.status))+'</span><h2>'+esc(event(o.event).name)+'</h2><p>訂單 '+pyShort(o)+' · '+esc(o.members.map(m=>m.name).join('、'))+'</p>'+(pyDeskOrder(o)?'<p>'+esc(RP_SOURCE[o.source])+(o.sourceNote?'（'+esc(o.sourceNote)+'）':'')+'</p>':'')+'<p class="metric">'+money(o.total)+'</p></div>'
   +(wait.length?'<div class="card"><h2>匯款回報</h2>'+pyReportCards(wait)+'</div>':'')+(diffs.length?'<div class="card"><h2>換組差額</h2>'+pyDiffCards(diffs)+'</div>':'')
   +(['pending','expired'].includes(o.status)?'<form class="card" data-dcf="record">'+(o.status==='expired'?'<p>這筆訂單已逾期。登記後會重新保留名額與加購商品；名額或庫存不足時無法登記。</p>':'')+'<div class="grid"><label>付款方式<select name="method">'+Object.entries(PY_METHOD).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>付款日期<input name="paidOn" type="date" value="'+twDate(Date.now())+'" required></label><label>實收金額（元）<input name="amount" type="number" min="0" value="'+Number(o.total)+'" required></label><label>帳號末五碼（選填）<input name="ref" inputmode="numeric" maxlength="5" autocomplete="off"></label></div><label>備註（金額與應繳不同時必填）<input name="note" maxlength="200"></label><p class="muted">登記後訂單改為已繳費，並產生通知信。請不要填寫完整帳號。</p><button>登記收款</button></form>'
   :p?'<div class="card"><h2>收款紀錄</h2><p>'+esc(pyText(p))+'</p><p class="muted">'+esc(p.at)+' 登記'+(p.source==='excel'?'（Excel）':'')+'</p>'+(b?'<p class="muted">'+esc(b)+'</p>':'<form data-dcf="undo"><label>撤銷原因（會寄給跑者）<input name="reason" maxlength="200" required></label><button class="secondary">撤銷收款登記</button></form>')+'</div>':'<div class="card"><p>這筆訂單沒有收款紀錄。</p></div>')
@@ -161,4 +166,35 @@ function pyCodePage(){
  let sent=pySent;pySent=false;
  dcRender('<a href="#lookup">← 訂單查詢</a><h1>補寄訂單查詢連結（展示）</h1><form class="card" data-dcf="send"><p>輸入報名時填寫的聯絡 Email，查詢連結會寄到該信箱。</p><label>聯絡 Email<input name="email" type="email" required></label><button>寄送</button>'+(sent?'<p role="status">如果此 Email 有報名訂單，查詢連結已寄出。</p>':'')+'</form><p class="muted">展示版不會寄信：信件在主辦方「收款登記」與「個資保存」頁的模擬收件匣。</p>',{send:d=>{pyResend(d.email);pySent=true}});
 }
-function paymentRoute(p,id){if(p!=='payadmin')pyStage=null;if(p==='payadmin'){pyAdminPage(id);return true}if(p==='payrecord'){pyRecordPage(id);return true}if(p==='ordercode'){pyCodePage();return true}return false}
+// Registration entered by the organizer (backend V1.0.38, src/desk.php): walk-ins, phone calls and sponsored places.
+// Works for a published event until race day, also outside the registration period and below the group minimum.
+function pyDeskPlan(eid,d,now=Date.now()){
+ if(!demoCanWrite())throw Error('檢視人員不可修改');orgAssert(eid);let e=event(eid);if(!e.published)throw Error('賽事尚未發布，請先發布');if(mkMeta(eid).cancelledAt)throw Error('賽事已停辦，不能新增報名');if(e.date<twDate(now))throw Error('比賽日期已過，不能再新增報名');
+ if(d.source==='online'||!Object.hasOwn(RP_SOURCE,d.source))throw Error('請選擇報名來源');let email=String(d.email||'').trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Email 格式錯誤');
+ if(!d.members?.length||d.members.length>100)throw Error('請填寫 1 到 100 位跑者');d.members.forEach((m,i)=>{let x=memberError(m,e)||eligibility(m,e);if(x)throw Error('跑者 '+(i+1)+'：'+x)});
+ let raised=[];for(let c of e.categories){let over=used(eid,c.code)+d.members.filter(m=>m.category===c.code).length-c.quota;if(over>0&&d.members.some(m=>m.category===c.code)){if(!d.extend)throw Error(c.name+' 名額不足。若要額外開放，請勾選「額滿時增加名額」');raised.push({code:c.code,name:c.name,by:over})}}
+ let full=d.waive?{...demoDiscount(e,d.members,'',now),kind:'waived',promo:null,ignored:false}:demoDiscount(e,d.members,d.promo,now);if(d.waive)full.discount=full.subtotal;
+ let quote=supplyQuote(e,d.items||{},d.method,d.members.length,full.subtotal-full.discount,d.address||''),pay=d.pay&&quote.total?pyInput({...d.pay,amount:quote.total},now):null;
+ return{e,email,raised,pay,disc:full,quote};
+}
+function pyDeskSave(eid,d,now=Date.now()){
+ if(!d.consent)throw Error('請確認已取得跑者同意');let {e,email,raised,pay,disc,quote}=pyDeskPlan(eid,d,now),r=settings(e);for(let x of raised){e.categories.find(c=>c.code===x.code).quota+=x.by;wlLog('event','代客報名時增加名額',eid,x.name+' +'+x.by)}
+ let o={id:crypto.randomUUID(),event:eid,email,source:d.source,sourceNote:String(d.note||'').trim().slice(0,200),fields:fieldKeys(e),members:d.members.map(m=>({...m,fee:price(e,e.categories.find(c=>c.code===m.category),now)})),mode:d.members.length>1?'group':'single',refund:r.refund,...quote,subtotal:disc.subtotal,discount:disc.discount,discountKind:disc.discount?disc.kind:null,promo:disc.promo,status:'pending',created:now,expires:now+r.payHours*PY_HOUR};
+ db.orders.push(o);if(pay)pyApply(o,pay,'manual',now);else pyRegistered(o);save();return o;
+}
+let pyDeskDone=null;
+function pyDeskPage(eid){
+ let e=event(eid);if(!e||!demoCanWrite()||!orgMine(eid))return admin();let done=pyDeskDone?.event===eid?pyOrder(pyDeskDone.id):null,members=[{name:'',category:e.categories[0]?.code||''}],$=q=>document.querySelector(q);pyDeskDone=null;
+ app.innerHTML='<p><a href="#admin">← 返回後台</a>　<a href="#orderadmin">訂單管理</a></p><h1>代客報名（展示）</h1><p>'+esc(e.name)+' · '+esc(e.date)+'</p><p class="muted">替現場、電話或贊助名額的跑者建立報名。報名期間以外也可以使用，到比賽當天為止。請使用虛構資料。</p>'
+  +(done?'<div class="card" id="deskDone" role="status"><h2>已建立訂單 '+pyShort(done)+'</h2><p><span class="tag">'+esc(orderStatus(done.status))+'</span> '+esc(done.members.map(m=>m.name).join('、'))+' · '+money(done.total)+'</p>'+(done.status==='paid'?'':'<p>繳費期限 '+esc(pyTime(done.expires))+'，逾期會自動釋出名額。</p>')+(done.email?'<p>已模擬寄信通知 '+esc(done.email)+'。</p>':'<p>跑者沒有留 Email，請把查詢連結交給跑者：<a href="'+pyLink(done)+'">查看訂單</a></p>')+'</div>':'')
+  +'<form><div class="card"><h2>來源與聯絡方式</h2><div class="grid"><label>報名來源<select name="source">'+Object.entries(RP_SOURCE).filter(([k])=>k!=='online').map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>來源說明（選填，跑者看不到）<input name="note" maxlength="200"></label><label>聯絡 Email（選填）<input name="email" type="email"></label></div></div><div id="members"></div><p><button type="button" class="secondary" id="add">新增跑者</button></p>'+supplyControls(e)
+  +'<div class="card"><h2>費用與名額</h2><label><input type="checkbox" name="waive"> 免報名費（加購與運費照收）</label><label id="deskPromo">優惠碼（選填）<input name="promo" autocomplete="off"></label><label><input type="checkbox" name="extend"> 額滿時增加名額，讓這筆報名加入</label><label>收款<select name="pay"><option value="">尚未收款，請跑者在期限內繳費</option><option value="1">已收到全額，現在登記</option></select></label><div class="grid" id="deskPay" hidden><label>付款方式<select name="payMethod">'+Object.entries(PY_METHOD).map(([k,v])=>'<option value="'+k+'"'+(k==='cash'?' selected':'')+'>'+v+'</option>').join('')+'</select></label><label>付款日期<input name="paidOn" type="date" value="'+twDate(Date.now())+'"></label>'+pyDigits('帳號末五碼（選填）')+'</div></div>'
+  +'<div class="card"><label><input type="checkbox" name="consent" required> 已向跑者說明個資用途、競賽規則與退費規則，並取得同意</label><p class="metric" id="total"></p><p id="message" class="error" role="status"></p><button>建立報名</button></div></form>';
+ let f=form(),el=f.elements,rows=()=>[...document.querySelectorAll('.member')].map(r=>Object.fromEntries([...r.querySelectorAll('[data-field]')].map(n=>[n.dataset.field,n.value.trim()])));
+ let read=()=>({source:el.source.value,note:el.note.value,email:el.email.value,members:rows(),items:Object.fromEntries([...document.querySelectorAll('[data-sku]')].map(n=>[n.dataset.sku,n.value])),method:$('#deliveryMethod').value,address:$('#deliveryAddress').value,waive:el.waive.checked,promo:el.waive.checked?'':el.promo.value,extend:el.extend.checked,consent:el.consent.checked,pay:el.pay.value?{method:el.payMethod.value,paidOn:el.paidOn.value,ref:el.ref.value,note:''}:null});
+ // The total shows as soon as everything needed is filled in; until then the reason is shown on submit only.
+ let total=()=>{$('#deskPay').hidden=!el.pay.value;$('#deskPromo').hidden=el.waive.checked;$('#addressLabel').hidden=$('#deliveryMethod').value!=='delivery';try{let p=pyDeskPlan(eid,read());$('#total').textContent='應收 '+money(p.quote.total)+(p.raised.length?'（將增加名額：'+p.raised.map(x=>x.name+' +'+x.by).join('、')+'）':'')}catch{$('#total').textContent=''}};
+ let draw=()=>{$('#members').innerHTML=members.map((m,i)=>'<section class="card member"><h3>跑者 '+(i+1)+'</h3><div class="grid">'+activeFields(e).map(([k,label,type])=>memberInput(m,e,k,label,type)).join('')+'</div>'+(members.length>1?'<button type="button" class="secondary remove" data-i="'+i+'">移除跑者</button>':'')+'</section>').join('');document.querySelectorAll('.remove').forEach(b=>b.onclick=()=>{members=rows();members.splice(+b.dataset.i,1);draw()});total()};
+ $('#add').onclick=()=>{members=rows();if(members.length<100)members.push({name:'',category:e.categories[0].code});draw()};f.oninput=f.onchange=total;f.onsubmit=ev=>{ev.preventDefault();expire();try{pyDeskDone={event:eid,id:pyDeskSave(eid,read()).id};render()}catch(x){msg(x.message)}};draw();
+}
+function paymentRoute(p,id){if(p!=='payadmin')pyStage=null;if(p==='payadmin'){pyAdminPage(id);return true}if(p==='payrecord'){pyRecordPage(id);return true}if(p==='deskreg'){pyDeskPage(id);return true}if(p==='ordercode'){pyCodePage();return true}return false}
