@@ -49,6 +49,7 @@ function pyUndoBlock(o){
  if(db.refunds.some(r=>['pending','approved','refunded'].includes(r.status)&&(r.order===o.id||pyOrder(r.order)?.splitFrom===o.id)))return '這筆訂單有退費紀錄，不能撤銷收款';
  if(db.changes.some(c=>c.order===o.id&&c.settle==='done'&&c.settled.amount))return '這筆訂單已登記換組差額，請先撤銷差額登記';
  if(o.members.some(m=>dcHasResult(o,m)))return '已有成績，不能撤銷收款';if(o.members.some((m,i)=>checkinOf(o,i)))return '已有跑者報到，不能撤銷收款';
+ if(o.parcel)return '物資已寄出，不能撤銷收款；請先撤銷出貨登記';
  return o.members.some(m=>m.bib)?'已分配號碼布，不能撤銷收款；要取消報名請用「取消與退費」':'';
 }
 function pyUndo(orderId,reason,now=Date.now()){
