@@ -4,7 +4,7 @@
 const DC_KIND={profile:'資料修改',category:'換組',transfer:'名額轉讓',correction:'主辦方更正'},DC_STATUS={applied:'已生效',pending:'待審核',approved:'已核准',rejected:'未核准',withdrawn:'已撤回'};
 const DC_FIELDS=[['mobile','手機'],['email','Email'],['shirt_size','衣服尺寸'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急電話'],['club','跑團']];
 const DC_SIZES=['XS','S','M','L','XL','2XL','3XL'],DC_GENDER={M:'男',F:'女',X:'其他'};
-function changesEnsure(){db.changes??=[];db.changeSeq??=0;db.changeSettings??={};db.awardRules??={};dpEnsure();dvEnsure()}
+function changesEnsure(){db.changes??=[];db.changeSeq??=0;db.changeSettings??={};db.awardRules??={};dpEnsure();dvEnsure();wvEnsure()}
 const dcSettings=eid=>db.changeSettings[eid]||{deadline:'',transfer:false};
 const dcDeadline=e=>dcSettings(e.id).deadline||settings(e).regEnd;
 const dcTransferred=(o,i)=>db.changes.some(c=>c.order===o.id&&c.member===+i&&c.kind==='transfer'&&c.status==='approved');
@@ -25,7 +25,7 @@ function dcResolve(id,approve,note=''){
  if(!demoCanWrite())throw Error('檢視人員不能處理');let c=db.changes.find(x=>x.id===+id);if(!c||c.status!=='pending')throw Error('此申請已處理');note=String(note).trim();if(!approve&&!note)throw Error('退回必須填寫原因');
  let o=db.orders.find(x=>x.id===c.order),m=o.members[c.member];
  if(approve){if(!['pending','paid'].includes(o.status)||dcHasResult(o,m))throw Error('已有成績或訂單無效');
-  if(c.kind==='category'){let e=event(o.event),to=e.categories.find(x=>x.code===c.detail.to);if(m.bib)throw Error('已分配號碼布');if(used(e.id,to.code)>=to.quota)throw Error('該組別已額滿');m.category=to.code;pyCategoryApproved(c,o,m)}
+  if(c.kind==='category'){let e=event(o.event),to=e.categories.find(x=>x.code===c.detail.to);if(m.bib)throw Error('已分配號碼布');if(used(e.id,to.code)>=to.quota)throw Error('該組別已額滿');m.category=to.code;delete m.wave;pyCategoryApproved(c,o,m)}
   if(c.kind==='transfer'){let r=c.detail.runner;for(let k of ['name','gender','birthday',...DC_FIELDS.map(f=>f[0])])if(r[k]!==undefined)m[k]=r[k];for(let k of GD_KEYS)if(r[k]!==undefined)m[k]=r[k];else delete m[k]}}
  Object.assign(c,{status:approve?'approved':'rejected',note,detail:dcSummary(c)});
  if(o.email&&db.account)acMail(o.email,'報名'+DC_KIND[c.kind]+'申請結果：'+(approve?'已核准':'未核准'));save()}
@@ -106,6 +106,12 @@ function gdError(m,e){if(!gdNeeded(m,e))return '';if(!String(m.guardian||'').tri
 // The consent is kept with its time. For adults, and events without the rule, nothing extra is kept.
 function gdStamp(m,e,by){let out={...m};if(gdNeeded(m,e))out.guardian_consent=(by==='desk'?'主辦方登記 ':'線上 ')+mkNow();else{delete out.guardian_phone;delete out.guardian_consent;if(fieldMode(e,'guardian')==='off')delete out.guardian}return out}
 const gdState=(m,o)=>!gdNeeded(m,event(o.event))||o.erased||!['pending','paid'].includes(o.status)||event(o.event).date<twDate()?null:m.guardian_consent?'given':'missing';
+const GD_REMIND=86400000,GD_DAYS=14;
+// One mail for each order, without names; an order is not reminded again within a day.
+function gdMail(o,now){o.guardianReminded=now;acMail(o.email,'【'+event(o.event).name+'】請補填法定代理人同意','#order/'+encodeURIComponent(o.id),orgOf(o.event))}
+function gdRemind(now=Date.now()){if(!demoCanWrite())throw Error('檢視人員不能寄送');let l=[...new Set(gdMissing().map(x=>x.o))],r={sent:0,recent:0,noEmail:0};if(!l.length)throw Error('沒有需要提醒的跑者');for(let o of l)if(!o.email)r.noEmail++;else if(now-(o.guardianReminded||0)<GD_REMIND)r.recent++;else{gdMail(o,now);r.sent++}save();return r}
+// By itself once in the last two weeks before the race.
+function gdAuto(now=Date.now()){let n=0;for(let o of db.orders){let e=event(o.event),start=e&&timestamp(e.date+'T00:00');if(!e||!o.email||marketCancelled(e)||start-now>GD_DAYS*86400000||now-(o.created||0)<3600000||o.guardianReminded>=start-GD_DAYS*86400000||!o.members.some(m=>gdState(m,o)==='missing'))continue;gdMail(o,now);n++}if(n)save();return n}
 const gdMissing=eid=>myOrders().filter(o=>!eid||o.event===eid).flatMap(o=>o.members.map((m,i)=>({o,m,i}))).filter(x=>gdState(x.m,x.o)==='missing');
 function gdInputs(desk,m={},name=true){let f=(k,l,t)=>'<label>'+l+' *<input name="'+k+'" data-field="'+k+'" type="'+t+'" maxlength="100" value="'+esc(m[k])+'" required></label>';return '<div class="grid">'+(name?f('guardian','法定代理人姓名','text'):'')+f('guardian_phone','法定代理人電話','tel')+'</div><label><input type="checkbox" name="guardian_consent" data-field="guardian_consent" '+(m.guardian_consent===true?'checked':'')+' required> '+(desk?'已取得法定代理人同意（紙本或電話），同意此跑者參加本賽事':'我是此跑者的法定代理人，已閱讀競賽規則與退費規則，同意跑者參加本賽事，並同意提供以上資料')+'</label>'}
 const gdBlock=(m,e,desk=false)=>{let on=gdNeeded(m,e);return settings(e).guardian?'<fieldset data-guardian '+(on?'':'hidden disabled')+'><legend>未滿 18 歲：法定代理人同意</legend>'+gdInputs(desk,m,fieldMode(e,'guardian')==='off')+'</fieldset>':''};
@@ -116,5 +122,5 @@ const gdSubmit=(orderId,i,d)=>gdSave(orderId,i,d,'online');
 function gdRecord(orderId,i,d){if(!demoCanWrite())throw Error('檢視人員不能修改');orgAssert(db.orders.find(x=>x.id===orderId)?.event);gdSave(orderId,i,d,'desk')}
 const gdOrderBlock=o=>o.members.map((m,i)=>gdState(m,o)==='missing'?'<form class="card guardianForm" data-i="'+i+'"><h3>'+esc(maskName(m.name))+' 需要法定代理人同意</h3><p class="muted">跑者未滿 18 歲，請由法定代理人填寫（請用虛構資料）。</p>'+gdInputs(false)+'<button>送出同意</button></form>':'').join('');
 function gdBindOrder(o){for(let f of document.querySelectorAll('.guardianForm'))f.onsubmit=ev=>{ev.preventDefault();dcRun(()=>gdSubmit(o.id,f.dataset.i,gdRead(f)),{},f)}}
-function gdPanel(){let l=gdMissing();return l.length?'<form class="card" id="guardianMissing"><h2>缺少法定代理人同意（'+l.length+' 位）</h2><p class="muted">跑者可在訂單頁自行補填；收到紙本或電話同意時，也可以在此登記。</p><label>跑者<select name="who">'+l.map(({o,m,i})=>'<option value="'+esc(o.id)+'/'+i+'">'+esc(m.name)+'（'+esc(event(o.event).name)+'）</option>').join('')+'</select></label>'+gdInputs(true)+'<button>登記同意</button></form>':''}
-function gdBindPanel(){let f=document.querySelector('#guardianMissing');if(f)f.onsubmit=ev=>{ev.preventDefault();let [id,i]=f.elements.who.value.split('/');dcRun(()=>gdRecord(id,i,gdRead(f)),{},f)}}
+function gdPanel(){let l=gdMissing();return l.length?'<form class="card" id="guardianMissing"><h2>缺少法定代理人同意（'+l.length+' 位）</h2><p class="muted">跑者可在訂單頁自行補填；收到紙本或電話同意時，也可以在此登記。賽前 14 天系統會自動寄信提醒一次。</p><p>'+(l.some(x=>x.o.guardianReminded)?'最近一次提醒：'+pyTime(Math.max(...l.map(x=>x.o.guardianReminded||0))):'尚未寄過提醒信')+'</p><button type="button" class="secondary" id="gdRemind">寄信提醒補填</button><label>跑者<select name="who">'+l.map(({o,m,i})=>'<option value="'+esc(o.id)+'/'+i+'">'+esc(m.name)+'（'+esc(event(o.event).name)+'）</option>').join('')+'</select></label>'+gdInputs(true)+'<button>登記同意</button></form>':''}
+function gdBindPanel(){let b=document.querySelector('#gdRemind');if(b)b.onclick=()=>dcRun(()=>{let r=gdRemind();dcFlash='已模擬寄出 '+r.sent+' 封提醒信'+(r.recent?'；'+r.recent+' 筆 24 小時內已提醒過':'')+(r.noEmail?'；'+r.noEmail+' 筆沒有 Email，請以電話聯絡':'')},{});let f=document.querySelector('#guardianMissing');if(f)f.onsubmit=ev=>{ev.preventDefault();let [id,i]=f.elements.who.value.split('/');dcRun(()=>gdRecord(id,i,gdRead(f)),{},f)}}

@@ -17,3 +17,5 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margi
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.imagefield img{display:block;max-width:min(320px,100%);max-height:200px;border-radius:8px;margin:0 0 12px}
 
 .payitem{border-top:1px solid #d8dee6;padding:.75rem 0;margin:.5rem 0}
+/* Proof of payment */
+.receipt{background:white;color:#18352f;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,5vw,48px);max-width:760px;margin:auto}.receipt h1{text-align:center}.receipt dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 24px}.receipt dt{color:var(--muted)}.receipt dd{margin:0;overflow-wrap:anywhere}.receipt td:first-child{white-space:normal}@page receipt{size:A4 portrait;margin:18mm}@media print{main:has(.receipt){page:receipt;min-height:0;padding:0}.receipt{border:0;padding:0;max-width:none}.receipt~#message{display:none}}

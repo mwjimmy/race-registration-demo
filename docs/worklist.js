@@ -13,7 +13,7 @@ const wlFind=(list,id)=>list.find(x=>String(x.id)===String(id))||{},wlOrderEvent
 const wlRequest=id=>wlFind(db.market.requests,id),wlAssign=id=>wlFind(db.market.assigns,id);
 // name: [group, label, event, record, extra], each a value or a function of the call's arguments; read before the call, as some calls remove the record.
 const WL_ACTIONS={
- gdRecord:['order','登記監護人同意',a=>wlOrderEvent(a[0]),a=>wlOrder(a[0])],exSave:['order','匯出報名資料',a=>a[0]],dpResolve:['result',a=>a[1]?'更正成績（成績疑義）':'退回成績疑義',a=>wlFind(db.disputes,a[0]).event,a=>'疑義 #'+a[0]],
+ wvSave:['event','儲存起跑分區',a=>a[0],a=>a[1]],wvAuto:['event','分配起跑分區',a=>a[0],a=>a[1]],wvAssign:['event','分配起跑分區',a=>a[0],a=>a[1]],wvPublish:['event',a=>a[1]?'公布起跑分區':'取消公布起跑分區',a=>a[0]],gdRemind:['order','寄送監護人同意提醒'],gdRecord:['order','登記監護人同意',a=>wlOrderEvent(a[0]),a=>wlOrder(a[0])],exSave:['order','匯出報名資料',a=>a[0]],dpResolve:['result',a=>a[1]?'更正成績（成績疑義）':'退回成績疑義',a=>wlFind(db.disputes,a[0]).event,a=>'疑義 #'+a[0]],
  dvShip:['order','登記出貨',a=>wlOrderEvent(a[0]),a=>wlOrder(a[0])],dvCommit:['order','Excel 登記出貨',a=>a[0]],dvMove:['order',a=>({deliver:'登記送達',return:'登記包裹退回',undo:'撤銷出貨登記'})[a[1]],a=>wlOrderEvent(a[0]),a=>wlOrder(a[0])],dvAddress:['order','更正宅配地址',a=>wlOrderEvent(a[0]),a=>wlOrder(a[0])],dvList:['order','匯出報名資料',a=>a[0],'宅配出貨清單'],pxConfirm:['event',a=>a[3]===false?'重新開啟延期檢查項目':'確認延期檢查項目',a=>a[0]],
  applyBib:['result','分配號碼布與晶片',a=>a[0]],demoIssue:['result','發行證書',a=>a[0],a=>'號碼布 '+a[1]],demoCertBatch:['result','批次發行證書',a=>a[0]],demoRevoke:['result','撤銷證書',a=>(db.demoCertificates||[]).find(c=>c.token===a[0])?.event,a=>'號碼布 '+(db.demoCertificates||[]).find(c=>c.token===a[0])?.bib],
  mkImportReview:['result',a=>a[1]?'發布成績批次':'退回成績批次',a=>wlFind(db.market.imports,a[0]).event,a=>'批次 '+a[0]],mwSync:['result','同步 MW 成績',a=>a[0]],mwResolve:['result','手動對應 MW 成績',a=>a[0]],mkUpload:['result','上傳成績批次',a=>a[1],'',a=>wlVendor(a[0])],
@@ -52,7 +52,7 @@ function wlTodos(){
  add('個資刪除申請待處理（30 天內）','privacyadmin',db.account.erasures.filter(wait),q=>wlOrderEvent(q.order));add('報名異動待審核','changeadmin',db.changes.filter(wait),own);
  add('匯款回報待核對','payadmin',(db.payReports||[]).filter(wait),own);add('換組差額待補收或退還','payadmin',db.changes.filter(c=>c.settle==='due'&&!mkMeta(c.event).cancelledAt),own);
  add('成績疑義待處理','disputes',db.disputes.filter(wait),own);add('成績批次待審核','market',db.market.imports.filter(wait),own);add('廠商報價待選定','market',db.market.quotes.filter(q=>q.status==='submitted'&&wlRequest(q.request).status==='open'),q=>wlRequest(q.request).event);
- add('宅配待出貨或已退回','shipping',dvDue(),own);add('延期後待檢查的項目','postponed',pxOpen(),own);
+ add('宅配待出貨或已退回','shipping',dvDue(),own);add('缺少法定代理人同意的跑者','orderadmin',gdMissing().map(x=>x.o).filter(o=>!marketCancelled(event(o.event))),own);add('公布後尚未分區的跑者','waves',wvLoose(),own);add('延期後待檢查的項目','postponed',pxOpen(),own);
  return out;
 }
 function wlTodoCard(){let l=wlTodos();return '<div class="card" id="todos"><h2>待辦事項</h2>'+(l.length?'<ul>'+l.map(t=>'<li>'+esc(event(t.event).name)+' · <a href="#'+t.link+'">'+t.label+'</a>：<strong>'+t.count+'</strong> 件</li>').join('')+'</ul>':'<p>目前沒有待處理的項目。</p>')+'</div>'}
