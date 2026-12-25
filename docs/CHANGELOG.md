@@ -82,3 +82,6 @@ Runners report a transfer on their order page; the organizer confirms it in one 
 
 ## V0.22.0
 Registration entered by the organizer for walk-ins, phone calls and sponsored places: source, waived entry fee, extra places in a full category, payment recorded at once, and an order link to hand over when there is no e-mail. The source appears in the order list and the report. Runners report the transfer for a category-change difference and the organizer confirms or returns it. Tests: entry checks, closed registration, full categories, stock, waived fees, permissions, reported, replaced and void differences.
+
+## V0.23.0
+Consent of a legal guardian for runners under 18, per event: in the registration form, the desk form and transfers, filled in later on the order page, or recorded by the organizer. Questions about results from the order page, answered by the organizer with a corrected result or a reason; the finished sample event stays open for questions and starts with one waiting. Export of registrations with chosen columns, categories and payment status, a purpose for personal details, and a list of past exports; it replaces the fixed CSV and XLSX of all fields. The warning about batches that would replace corrected results exists in the backend only. Tests: age limits, consent states, permissions, result checks, periods, erasure, column and purpose checks.

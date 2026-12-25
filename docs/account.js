@@ -3,7 +3,7 @@
 // everything stays in this browser. The "simulated authenticator" is not RFC 6238; the real system uses TOTP.
 const AC_LOCK_LIMIT=5,AC_WINDOW=15*60000,AC_ABANDONED_DAYS=30;
 const AC_ERASED='已刪除';
-const AC_PERSONAL=['mobile','email','emergency_name','emergency_phone','emergency_relation','address','identity_no','blood_type','english_name','guardian'];
+const AC_PERSONAL=['mobile','email','emergency_name','emergency_phone','emergency_relation','address','identity_no','blood_type','english_name','guardian','guardian_phone','guardian_consent'];
 function acSeed(){return{user:{email:'owner.demo@example.com',password:'demo-password-123',changedAt:'',totp:false,secret:'',recovery:[],lastStep:-1},failures:[],pendingCode:false,retentionDays:180,purged:{},erasures:[],mail:[],seq:0}}
 function accountEnsure(){if(!db.account)db.account=acSeed()}
 const acNow=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,16).replace('T',' ');
@@ -37,7 +37,7 @@ function acRetentionRun(days,dry=false,now=Date.now()){if(demoRole()!=='owner')t
 
 // Erasure requests: the runner applies with the full order code, the organizer approves or rejects with a reason.
 function acEraseOrder(o){let e=event(o.event),bibs=o.members.map(m=>m.bib).filter(Boolean);for(let m of o.members)acScrub(m,e?.date,true);for(let r of db.results.filter(r=>r.event===o.event&&bibs.includes(r.bib))){r.name=AC_ERASED;r.birthday='';r.gender=''}for(let c of db.demoCertificates||[])if(c.event===o.event&&bibs.includes(c.bib))c.revoked=true;o.email='';o.address='';o.erased=true;acScrubPay(o)}
-function acScrubPay(o){for(let p of db.payments||[])if(p.order===o.id){p.ref='';p.note='';if(p.undoReason)p.undoReason=''}for(let r of db.payReports||[])if(r.order===o.id){r.ref='';r.note='';if(r.status==='pending')r.status='withdrawn'}for(let c of db.changes||[])if(c.order===o.id&&c.settled){c.settled.ref='';c.settled.note=''}}
+function acScrubPay(o){for(let q of db.disputes||[])if(q.order===o.id){q.text='';q.note='';if(q.status==='pending')q.status='withdrawn'}for(let p of db.payments||[])if(p.order===o.id){p.ref='';p.note='';if(p.undoReason)p.undoReason=''}for(let r of db.payReports||[])if(r.order===o.id){r.ref='';r.note='';if(r.status==='pending')r.status='withdrawn'}for(let c of db.changes||[])if(c.order===o.id&&c.settled){c.settled.ref='';c.settled.note=''}}
 function acErasureRequest(orderId,reason=''){let o=db.orders.find(o=>o.id===String(orderId).trim());if(!o)throw Error('查無此查詢碼');let p=db.account.erasures.find(q=>q.order===o.id&&q.status==='pending');if(p)return p;let q={id:++db.account.seq,order:o.id,reason:String(reason).slice(0,500),status:'pending',note:'',at:acNow()};db.account.erasures.push(q);save();return q}
 function acErasureResolve(id,approve,note=''){if(!demoCanWrite())throw Error('檢視人員不能處理');let q=db.account.erasures.find(x=>x.id===+id);if(!q||q.status!=='pending')throw Error('申請已處理');let o=db.orders.find(x=>x.id===q.order);note=String(note).trim();if(!approve&&!note)throw Error('退回必須填寫原因');if(approve&&o.status==='pending')throw Error('訂單尚未付款，請先在訂單管理取消');if(approve&&typeof rfOpen==='function'&&rfOpen(o))throw Error('退費尚未結案，請先完成退款登記');if(o.email)acMail(o.email,'個人資料刪除申請結果：'+(approve?'已刪除':'未受理'));if(approve)for(let x of [o,...db.orders.filter(s=>s.splitFrom===o.id)])acEraseOrder(x);Object.assign(q,{status:approve?'approved':'rejected',note,resolvedAt:acNow()});save()}
 
