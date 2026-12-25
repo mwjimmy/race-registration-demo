@@ -2,7 +2,7 @@
 // Demo V0.10.0: organizer and vendor sign-up, platform review, password login and per-organizer data scope.
 // Simulation only: accounts live in this browser's LocalStorage, so this is not real authentication or tenant isolation.
 const SS_DEMO_ORG='ORG1';
-const SS_ADMIN_ROUTES=['admin','orderadmin','staff','certmanage','certedit','excel','supply','bib','timing8','edit','copy','preview','import','timing','market','changeadmin','awardadmin','promoadmin','waitadmin','announce','report','refundadmin','refunddirect','payadmin','payrecord','deskreg','disputes','export','shipping','waves','postponed','runneredit','checkindesk','privacyadmin'];
+const SS_ADMIN_ROUTES=['admin','orderadmin','staff','certmanage','certedit','excel','supply','bib','timing8','edit','copy','preview','import','timing','market','changeadmin','awardadmin','promoadmin','waitadmin','announce','report','refundadmin','refunddirect','payadmin','payrecord','deskreg','disputes','export','shipping','waves','teams','postponed','runneredit','checkindesk','privacyadmin'];
 function sessionEnsure(){
  db.orgs??=[{id:SS_DEMO_ORG,name:'示範賽事主辦單位',taxId:'90000038',contact:'王主辦',phone:'0900-000-001',email:'owner.demo@example.com',status:'approved',verified:true}];
  db.session??={org:null,vendor:null};db.loginFails??={};db.resets??={};db.orgSeq??=100;

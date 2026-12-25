@@ -91,3 +91,6 @@ Checklist after a postponement: runners above the age limit, registration, chang
 
 ## V0.25.0
 Start waves per category: start time, capacity and expected finishing time, automatic placement with a preview, moving runners by hand, publication with simulated mail; shown on the order page, at check-in, in the bib list and in the export. Proof of payment for paid orders with an optional payer and tax number, refunds and net amount, printed or saved as PDF by the browser; marked as demo data. Reminder for a missing guardian consent, sent by the organizer or once by itself in the last 14 days, and listed in the to-do list.
+
+## V0.26.0
+Team results: teams by club name or by group order, the fastest runners of each team scored by time or by place, rules per category and gender with a minimum number of women, merging of different spellings of a club, preview, XLSX, publication on the results page with masked names; the finished sample event starts with two teams. Calendar file for paid orders of coming events, with start time and published wave. Security headers and database backups exist in the backend only. Tests: scoring, ties, names, rules, permissions, publication, file format.

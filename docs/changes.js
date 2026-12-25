@@ -4,7 +4,7 @@
 const DC_KIND={profile:'資料修改',category:'換組',transfer:'名額轉讓',correction:'主辦方更正'},DC_STATUS={applied:'已生效',pending:'待審核',approved:'已核准',rejected:'未核准',withdrawn:'已撤回'};
 const DC_FIELDS=[['mobile','手機'],['email','Email'],['shirt_size','衣服尺寸'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急電話'],['club','跑團']];
 const DC_SIZES=['XS','S','M','L','XL','2XL','3XL'],DC_GENDER={M:'男',F:'女',X:'其他'};
-function changesEnsure(){db.changes??=[];db.changeSeq??=0;db.changeSettings??={};db.awardRules??={};dpEnsure();dvEnsure();wvEnsure()}
+function changesEnsure(){db.changes??=[];db.changeSeq??=0;db.changeSettings??={};db.awardRules??={};dpEnsure();dvEnsure();wvEnsure();tmEnsure()}
 const dcSettings=eid=>db.changeSettings[eid]||{deadline:'',transfer:false};
 const dcDeadline=e=>dcSettings(e.id).deadline||settings(e).regEnd;
 const dcTransferred=(o,i)=>db.changes.some(c=>c.order===o.id&&c.member===+i&&c.kind==='transfer'&&c.status==='approved');

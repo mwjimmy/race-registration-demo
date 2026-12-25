@@ -181,7 +181,7 @@ const mkActions={
  rate:d=>{mkRate(d.e,d.v,d.dir,d.score,d.text);return '評價已儲存'},
  cancel:d=>{if(typeof confirm==='function'&&!confirm('確定停辦？此操作無法復原。'))return false;let n=mkCancel(d.e,d.notice,d.cause);return '已停辦，通知 '+n+' 位報名聯絡人'},
  postpone:d=>{let n=mkPostpone(d.e,d.date,d.notice,d.cause);location.hash='postponed/'+encodeURIComponent(d.e);return '已延期到 '+d.date+'，通知 '+n+' 位報名聯絡人'}};
-function marketRoute(p,id){switch(p){case'vendor':vendorEntry();return true;case'vendorhome':vendorHome(id);return true;case'platform':platformPage(id||'pending');return true;case'market':marketPage(id);return true;case'postponed':pxPage(id);return true;case'shipping':dvPage(id);return true;case'waves':wvPage(id);return true}return false}
+function marketRoute(p,id){switch(p){case'vendor':vendorEntry();return true;case'vendorhome':vendorHome(id);return true;case'platform':platformPage(id||'pending');return true;case'market':marketPage(id);return true;case'postponed':pxPage(id);return true;case'shipping':dvPage(id);return true;case'waves':wvPage(id);return true;case'teams':tmPage(id);return true}return false}
 // Checklist after a postponement (backend V1.0.40, src/postpone.php), worked out from the data each time. A confirmation lasts until the facts change.
 function pxMentions(text,date){let [y,m,d]=date.split('-').map(Number),r=y-1911;return new RegExp('(?<!\\d)(?:'+y+'|'+r+')\\s*(?:[-/.]|年)\\s*0?'+m+'\\s*(?:[-/.]|月)\\s*0?'+d+'(?!\\d)|(?<![\\d/.\\-年])0?'+m+'(?:/|月)0?'+d+'(?![\\d/])').test(String(text||''))}
 const pxActive=eid=>{let m=mkMeta(eid);return !!m.postponedAt&&!m.cancelledAt&&event(eid).date>=twDate()};
